@@ -214,8 +214,16 @@ class AiRoomController extends Controller
         $frontendBase = config('app.frontend_url', env('FRONTEND_URL', 'https://highlanderstay.com'));
 
         $allPhotos = $property->image_urls ?: ($property->image_url ? [$property->image_url] : []);
+        $propertyFacilities = is_array($property->facilities) ? array_values($property->facilities) : [];
+        $propertyBathroom = collect($propertyFacilities)->first(function ($facility) {
+            $lower = strtolower((string) $facility);
 
-        $roomUnitsData = $availableUnits->map(function (Unit $unit) use ($allPhotos, $property, $frontendBase) {
+            return str_contains($lower, 'kamar mandi')
+                || str_contains($lower, 'km ')
+                || str_contains($lower, 'bathroom');
+        });
+
+        $roomUnitsData = $availableUnits->map(function (Unit $unit) use ($allPhotos, $property, $frontendBase, $propertyBathroom) {
             $monthlyRate = (float) ($unit->getMonthlyRate() ?: 1500000);
 
             return [
@@ -223,7 +231,7 @@ class AiRoomController extends Controller
                 'name' => $unit->name,
                 'floor' => $unit->floor ? "Lantai {$unit->floor}" : null,
                 'size_sqm' => $unit->size_sqm ? "{$unit->size_sqm} m²" : null,
-                'bathroom' => 'Kamar Mandi Dalam',
+                'bathroom' => $propertyBathroom,
                 'monthly_rate' => $monthlyRate,
                 'monthly_rate_display' => 'Rp ' . number_format($monthlyRate, 0, ',', '.') . ' / bulan',
                 'rates' => $unit->activeRates->map(fn ($r) => [
@@ -270,14 +278,8 @@ class AiRoomController extends Controller
                 'booking_url' => rtrim($frontendBase, '/') . "/property/{$property->slug}",
                 'direct_booking_url' => rtrim($frontendBase, '/') . "/property/{$property->slug}?book=true",
                 'booking_message_cta' => "Untuk langsung melakukan booking kamar di {$property->name}, silakan klik link resmi kami berikut: " . rtrim($frontendBase, '/') . "/property/{$property->slug}?book=true",
-                'facilities' => [
-                    'AC Dingin',
-                    'WiFi Fiber Cepat',
-                    'Kamar Mandi Dalam',
-                    'Kasur Springbed & Lemari Pakaian',
-                    'Parkir Motor / Mobil',
-                    'Air & Listrik Terjamin',
-                ],
+                'bathroom' => $propertyBathroom,
+                'facilities' => $propertyFacilities,
                 'media' => [
                     'photos' => $allPhotos,
                     'video_tour' => $property->video_url,
